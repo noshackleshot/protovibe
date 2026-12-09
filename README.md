@@ -1,90 +1,74 @@
-# ProtoVibe (`proto`)
+# ProtoVibe
 
-Сервис хостинга кликабельных HTML-прототипов и видеороликов с версиями, ветками, интерактивной картой экранов/версий и пин-комментариями.
-
-> **Безопасность и секреты:** в репозитории нет реальных ключей, токенов, баз данных и приватных доменов. Локальные секреты и данные (`.env`, `data/`, `*.db`, `secrets.json`) исключены через `.gitignore`. Для запуска используйте `.env.example` и сгенерируйте собственный `INGEST_TOKEN`.
-
-## Архитектура
+Self-hosted сервис для хостинга и ревью кликабельных HTML-прототипов и видеороликов — с версиями, ветками, интерактивной картой экранов/версий и пин-комментариями прямо поверх интерфейса.
 
 Один Go-бинарник со встроенными шаблонами, статикой и SQLite (`modernc.org/sqlite`, без CGO).
 
-Для безопасности используются **два отдельных домена (origin)**, указывающих на один и тот же порт сервиса (`8080`):
-- `BASE_URL` (например, `https://proto.example.com`) — вьюер (`/p/{token}`), админка (`/` и `/admin/*`), вход ревьюеров (`/login`, `/my`) и API (`/api/*`).
-- `CONTENT_URL` (например, `https://proto-content.example.com`) — сами HTML/ресурсы прототипов (`/c/{token}/v{n}/...`), отдаются с жёстким CSP и `sandbox` (opaque origin).
+---
 
-> **Важно про админку:** у `/` и `/admin/*` нет встроенной авторизации — эти пути нужно закрыть на уровне reverse proxy (Nginx / Caddy / Traefik: BasicAuth, Authelia, Authentik, VPN и т.п.). Публичными должны оставаться `/p/`, `/static/`, `/healthz`, `/login`, `/logout`, `/my`, `/api/` (защищён `Bearer`-токеном) и весь `CONTENT_URL` (`/c/`).
+## Возможности
 
-## Быстрый старт (Docker Compose)
+- **Пин-комментарии поверх макета** — команда оставляет замечания прямо на конкретных элементах интерфейса, с тредами, ответами и статусами решения.
+- **Версии и ветки (как в Git)** — параллельные дизайн-гипотезы (`main`, `feature`, ветки ревьюеров), защита от перезаписи устаревших версий (`HTTP 409`) и неизменяемые архивы версий.
+- **Интерактивная карта версий и экранов** — граф веток и переходов на базе React Flow с превью каждой версии и переходом в один клик.
+- **Просмотр на мобильных устройствах и QR** — переключение рамок `Desktop / iPhone / Android`, генерация QR-кода и PWA-манифест для теста на реальном телефоне.
+- **Готов к AI-агентам** — встроенная генерация персонального промпта и временного токена для агента, а также готовые скилы раскатки и публикации в [`skills/`](./skills/).
+- **Изоляция контента** — прототипы отдаются с отдельного домена (`CONTENT_URL`) в строгом CSP/sandbox.
 
-1. Скопируйте конфиг и задайте свои домены и токен:
+---
+
+## Структура проекта
+
+```text
+protovibe/
+├── cmd/protovibe/             # Точка входа (main.go)
+├── internal/server/           # Ядро Go-сервера, SQLite-хранилище, HTTP API и тесты
+│   ├── static/                # Встраиваемая статика (вьюер, пин-слой, собранная карта)
+│   └── templates/             # Встраиваемые HTML-шаблоны и шаблон промпта агента
+├── web/map/                   # Исходники React Flow карты версий (esbuild -> internal/server/static)
+├── deploy/                    # Шаблоны reverse proxy (Caddyfile.example, nginx.conf.example)
+├── skills/                    # Скилы для AI-агентов
+│   ├── protovibe-deploy/      # Скил раскатки на VPS / Docker / локально
+│   └── protovibe-publish/     # Скил публикации версий, веток и работы с комментариями
+├── docs/
+│   └── PROTOCOL.md            # Полная спецификация HTTP API, веток, пинов и postMessage
+├── examples/review-demo/      # Готовый 2-экранный прототип для проверки цикла ревью
+├── scripts/                   # Локальный запуск (run-local.py) и демо-сценарий (demo.py)
+├── Dockerfile                 # Multi-stage сборка в distroless (без CGO)
+├── docker-compose.yml         # Запуск одной командой
+├── Makefile                   # Команды для разработки, сборки, тестов и демо
+└── .env.example               # Шаблон переменных окружения (без секретов)
+```
+
+---
+
+## Быстрый старт
+
+### 1. Локальный запуск (без Docker)
+
+Требуется Go 1.27+ (см. `go.mod`) и Python 3 для helper-скриптов.
 
 ```bash
-cp .env.example .env
-# сгенерируйте INGEST_TOKEN: openssl rand -hex 32
-# заполните BASE_URL и CONTENT_URL в .env
+# Собрать ./cmd/protovibe и запустить локально на loopback
+make local
 ```
 
-2. Запустите контейнер:
+Скрипт сам сгенерирует изолированный токен в `data/local/secrets.json` (файл в `.gitignore`) и поднимет:
+- **Админка и вьюер:** `http://127.0.0.1:8137`
+- **Контент (отдельный origin):** `http://localhost:8137`
+
+> Хосты `BASE_URL` и `CONTENT_URL` обязательно должны отличаться (`127.0.0.1` и `localhost` локально, два поддомена в продакшене): если они совпадут, все запросы уйдут в обработчик контента и админка вернёт `404`.
+
+#### Прогон полного демо-цикла ревью
+
+Во втором терминале:
 
 ```bash
-docker compose up -d --build
+make demo-seed   # публикует 2-экранный прототип и печатает version_url
+make demo-read   # показывает версии и комментарии
 ```
 
-3. Настройте reverse proxy (Caddy / Nginx / Traefik) на `127.0.0.1:8080`:
-   - Направьте оба домена (`proto.example.com` и `proto-content.example.com`) на сервис, передавая заголовок `Host`.
-   - Закройте `/` (exact) и `/admin/*` авторизацией на прокси.
-
-### Пример для Caddy
-
-```caddyfile
-proto.example.com {
-    @admin {
-        path / /admin /admin/*
-    }
-    basic_auth @admin {
-        # caddy hash-password --plaintext 'your-password'
-        admin $2a$14$REPLACE_WITH_BCRYPT_HASH
-    }
-    reverse_proxy 127.0.0.1:8080
-}
-
-proto-content.example.com {
-    reverse_proxy 127.0.0.1:8080
-}
-```
-
-## Локальный запуск без Docker
-
-Требуется Go 1.27+ (см. `go.mod`).
-
-```bash
-export LISTEN=127.0.0.1:8080
-export BASE_URL=http://127.0.0.1:8080
-export CONTENT_URL=http://localhost:8080
-export INGEST_TOKEN=dev-token
-export DB_PATH=./data/proto.db
-export DATA_DIR=./data
-mkdir -p ./data
-go run .
-```
-
-Открывайте админку по `http://127.0.0.1:8080`. Контент использует
-`http://localhost:8080` на том же сервере. Имена хостов должны отличаться:
-при одинаковом хосте все запросы попадут в обработчик контента и админка вернёт 404.
-Локальный сервер привязан к loopback, поскольку встроенной авторизации админки нет.
-
-### Локальное демо ревью
-
-Для изолированного демо запустите `python3 scripts/run-local.py`. Скрипт собирает
-Proto и запускает его в текущем терминале. Админка доступна по
-`http://127.0.0.1:8137`, контент загружается с `http://localhost:8137`.
-База, сборка и закрытый токен хранятся в `data/local/`. Если порт занят,
-задайте `--port` для запуска и соответствующий `--base` перед командой демо.
-
-Во втором терминале выполните `python3 scripts/demo.py seed` и откройте
-`version_url` из ответа. При повторном запуске `seed` покажет текущее состояние.
-Оставьте комментарий во вьюере и выполните `python3 scripts/demo.py read`,
-чтобы узнать его ID и номера версий. Подставляйте номера из ответов API.
+Откройте `version_url` в браузере, оставьте пин-комментарий, затем выполните цикл «ветка → правка → закрытие комментария → проверка конфликта 409»:
 
 ```bash
 python3 scripts/demo.py publish --from "$seed_version" --variant button
@@ -94,31 +78,67 @@ python3 scripts/demo.py conflict --from "$button_version" --variant fix
 python3 scripts/demo.py read
 ```
 
-Команды `publish` и `conflict` по умолчанию используют ветку `review`.
-После публикации исправления команда `conflict` должна показать HTTP 409.
+---
+
+### 2. Продакшен-раскатка (Docker Compose + Reverse Proxy)
+
+1. Подготовьте `.env` на сервере:
+
+```bash
+cp .env.example .env
+chmod 600 .env
+# Сгенерируйте INGEST_TOKEN: openssl rand -hex 32
+# Заполните BASE_URL, CONTENT_URL и INGEST_TOKEN в .env
+```
+
+2. Поднимите контейнер:
+
+```bash
+docker compose up -d --build
+curl -fsS http://127.0.0.1:8080/healthz
+```
+
+3. Настройте reverse proxy на `127.0.0.1:8080` для двух доменов и закройте админку (`/` и `/admin/*`):
+   - **Caddy (авто-HTTPS):** готовый шаблон в [deploy/Caddyfile.example](./deploy/Caddyfile.example)
+   - **Nginx:** готовый шаблон в [deploy/nginx.conf.example](./deploy/nginx.conf.example)
+
+> **Важно про админку:** у `/` и `/admin/*` нет встроенной авторизации — закрывайте их на уровне reverse proxy (BasicAuth, Authelia, Authentik, VPN). Публичными должны оставаться `/p/`, `/static/`, `/healthz`, `/login`, `/logout`, `/my`, `/api/` (защищён `Bearer`-токеном) и весь `CONTENT_URL` (`/c/`).
+
+---
+
+## Скилы для AI-агентов
+
+В папке [`skills/`](./skills/) лежат готовые `SKILL.md` без зашитых ключей — их можно подключить в Antigravity, Claude Code, Codex или OpenCode:
+
+- **[`skills/protovibe-deploy/SKILL.md`](./skills/protovibe-deploy/SKILL.md)** — пошаговая раскатка на VPS (DNS двух доменов, Docker Compose, Caddy/Nginx, smoke-тесты, бэкапы SQLite и обновления).
+- **[`skills/protovibe-publish/SKILL.md`](./skills/protovibe-publish/SKILL.md)** — рабочий флоу агента: скачать версию → поправить HTML → опубликовать ветку → разобрать `409` → прочитать и закрыть пин-комментарии.
+
+---
 
 ## Переменные окружения
 
 | Переменная | Обязательна | По умолчанию | Описание |
 |---|---|---|---|
-| `BASE_URL` | да | — | Публичный URL вьюера и админки (`https://proto.example.com`) |
-| `CONTENT_URL` | да | — | Публичный URL контента прототипов (`https://proto-content.example.com`) |
-| `INGEST_TOKEN` | да | — | Мастер-токен (`Authorization: Bearer ...`) для API публикации и управления |
+| `BASE_URL` | да | — | Публичный URL вьюера, админки и API (`https://proto.example.com`) |
+| `CONTENT_URL` | да | — | Отдельный origin для HTML-контента прототипов (`https://proto-content.example.com`) |
+| `INGEST_TOKEN` | да | — | Мастер-токен (`Authorization: Bearer ...`) для `/api/*` |
 | `LISTEN` | нет | `:8080` | Адрес прослушивания HTTP-сервера |
 | `DB_PATH` | нет | `/data/proto.db` | Путь к файлу SQLite |
-| `DATA_DIR` | нет | `/data` | Каталог хранения распакованных версий прототипов |
+| `DATA_DIR` | нет | `/data` | Каталог хранения распакованных версий |
 | `MAX_BUNDLE_MB` | нет | `50` | Максимальный размер архива версии в МБ |
-| `NTFY_URL` | нет | — | URL сервера ntfy для пушей о новых комментариях и версиях |
-| `NTFY_TOPIC` | нет | `proto` | Топик ntfy |
-| `NTFY_TOKEN` | нет | — | Bearer-токен ntfy |
-| `RYBBIT_URL` | нет | — | URL бэкенда Rybbit (опциональная аналитика и session replay) |
+| `NTFY_URL` | нет | — | URL сервера `ntfy` для пуш-уведомлений |
+| `NTFY_TOPIC` | нет | `proto` | Топик `ntfy` |
+| `NTFY_TOKEN` | нет | — | Bearer-токен `ntfy` |
+| `RYBBIT_URL` | нет | — | Опциональный бэкенд аналитики и session replay (Rybbit) |
 | `RYBBIT_SITE_ID` | нет | — | ID сайта в Rybbit |
 | `RYBBIT_API_KEY` | нет | — | API-ключ Rybbit |
 
-## Публикация прототипа через API
+---
+
+## Публикация через API
 
 ```bash
-tar -czf bundle.tar.gz -C ./dist .
+COPYFILE_DISABLE=1 tar -czf bundle.tar.gz -C ./dist .
 curl -fsS -X POST \
   -H "Authorization: Bearer $INGEST_TOKEN" \
   -F 'manifest={"slug":"demo-flow","project":"demo","title":"Демо-флоу","platform":"mobile","start":"home","note":"v1","screens":[{"id":"home","title":"Главная"}]}' \
@@ -126,12 +146,18 @@ curl -fsS -X POST \
   "$BASE_URL/api/protos/demo-flow/versions"
 ```
 
-Полная спецификация протокола, веток, пинов и прав ревьюеров — в [PROTOCOL.md](./PROTOCOL.md).
+Полная спецификация API, ветвления, прав ревьюеров и `postMessage`-протокола — в [docs/PROTOCOL.md](./docs/PROTOCOL.md).
 
-## Проверка и сборка
+---
+
+## Разработка и проверка
 
 ```bash
-go test ./...
+make test   # запустить все Go-тесты без кэша
+make build  # собрать бинарник в bin/protovibe
+make map    # пересобрать бандл карты версий из web/map/ в internal/server/static/
 ```
 
-Исходники интерактивной карты экранов лежат в `_map/` (собранный бандл уже закоммичен в `static/map.js` и `static/map.css`, пересборка нужна только при правке `_map/src/`).
+### Безопасность
+- В репозитории нет реальных ключей, токенов, баз данных и приватных доменов.
+- `.env`, `.env.*` (кроме `.env.example`), `data/`, `*.db*`, `secrets.json`, `*.key`, `*.pem` и бинарники исключены в [`.gitignore`](./.gitignore).

@@ -1,0 +1,24 @@
+# ProtoVibe — пример конфигурации Caddy для двух origin
+#
+# Оба домена указывают на один и тот же локальный порт сервиса (127.0.0.1:8080).
+# Админка (/ и /admin/*) закрывается на уровне прокси; публичные ссылки (/p/*),
+# вход ревьюеров (/login, /my), API (/api/*, защищён Bearer-токеном) и весь
+# домен контента остаются доступными без BasicAuth.
+#
+# Генерация bcrypt-хеша пароля:
+#   caddy hash-password --plaintext 'replace-with-strong-password'
+
+proto.example.com {
+    @admin {
+        path / /admin /admin/*
+    }
+    basic_auth @admin {
+        admin $2a$14$REPLACE_WITH_BCRYPT_HASH
+    }
+
+    reverse_proxy 127.0.0.1:8080
+}
+
+proto-content.example.com {
+    reverse_proxy 127.0.0.1:8080
+}

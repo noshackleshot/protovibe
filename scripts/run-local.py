@@ -90,7 +90,7 @@ def main():
     # Place the completed executable atomically so another launch can still build safely.
     with tempfile.TemporaryDirectory(dir=DATA) as build_dir:
         built = Path(build_dir) / "proto"
-        result = subprocess.run([go, "build", "-mod=readonly", "-o", built, "."], cwd=ROOT, env=env)
+        result = subprocess.run([go, "build", "-mod=readonly", "-o", built, "./cmd/protovibe"], cwd=ROOT, env=env)
         if result.returncode:
             raise SystemExit(result.returncode)
         built.replace(binary)

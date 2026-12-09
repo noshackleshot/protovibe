@@ -1,4 +1,4 @@
-module proto
+module github.com/noshackleshot/protovibe
 
 go 1.27.0
 

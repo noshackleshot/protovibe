@@ -1,0 +1,63 @@
+# ProtoVibe — пример конфигурации Nginx для двух origin
+#
+# Создание файла паролей для админки:
+#   htpasswd -c /etc/nginx/protovibe.htpasswd admin
+#
+# TLS-сертификаты выдаются через certbot / acme.sh для обоих доменов.
+
+upstream protovibe_backend {
+    server 127.0.0.1:8080;
+    keepalive 16;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name proto.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/proto.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/proto.example.com/privkey.pem;
+
+    client_max_body_size 64m;
+
+    # Закрытая админка (exact "/" и "/admin/*")
+    location = / {
+        auth_basic "ProtoVibe Admin";
+        auth_basic_user_file /etc/nginx/protovibe.htpasswd;
+        proxy_pass http://protovibe_backend;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
+    location ^~ /admin/ {
+        auth_basic "ProtoVibe Admin";
+        auth_basic_user_file /etc/nginx/protovibe.htpasswd;
+        proxy_pass http://protovibe_backend;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
+    # Публичные маршруты (/p/*, /static/*, /healthz, /login, /logout, /my, /api/*)
+    location / {
+        proxy_pass http://protovibe_backend;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+}
+
+server {
+    listen 443 ssl http2;
+    server_name proto-content.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/proto-content.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/proto-content.example.com/privkey.pem;
+
+    location / {
+        proxy_pass http://protovibe_backend;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+}
