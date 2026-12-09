@@ -1,0 +1,17 @@
+services:
+  proto:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8080}:8080"
+    env_file:
+      - .env
+    environment:
+      LISTEN: ":8080"
+      DB_PATH: "/data/proto.db"
+      DATA_DIR: "/data"
+    volumes:
+      - proto-data:/data
+
+volumes:
+  proto-data:

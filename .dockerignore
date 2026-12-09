@@ -1,0 +1,6 @@
+k8s/
+README.md
+*_test.go
+e2e/
+_map/
+**/node_modules/

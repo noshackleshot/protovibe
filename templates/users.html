@@ -1,0 +1,113 @@
+{{- define "users.html" -}}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ .Title }}</title>
+<link rel="icon" href="/static/icon-192.png">
+<link rel="stylesheet" href="/static/admin.css">
+<script src="/static/users.js" defer></script>
+</head>
+<body>
+{{ template "admin-nav" .Nav }}
+<main class="wrap">
+  {{- with .Cred }}
+  <section class="cred" id="cred" aria-label="Данные для входа">
+    <h2>{{ .Heading }}</h2>
+    <p class="cred-note">Пароль показан один раз. Потерянный пароль не восстановить, только сбросить.</p>
+    <dl class="cred-rows">
+      <div><dt>Вход</dt><dd><code data-cred="url">{{ .LoginURL }}</code></dd></div>
+      <div><dt>Логин</dt><dd><code data-cred="login">{{ .Login }}</code></dd></div>
+      <div><dt>Пароль</dt><dd><code data-cred="password">{{ .Password }}</code></dd></div>
+    </dl>
+    <div class="cred-actions">
+      <button type="button" class="copy" data-copy="login">Скопировать логин</button>
+      <button type="button" class="copy" data-copy="password">Скопировать пароль</button>
+      <button type="button" class="copy" data-copy="all">Скопировать всё</button>
+    </div>
+  </section>
+  {{- end }}
+  <details class="create"{{ if or .Error (not .Users) }} open{{ end }}>
+    <summary>Новый пользователь</summary>
+    {{- if .Error }}
+    <p class="form-error" role="alert">{{ .Error }}</p>
+    {{- end }}
+    <form id="user-create" method="post" action="/admin/users">
+      <div class="fields">
+        <label class="field"><span>Имя</span>
+          <input type="text" name="name" value="{{ .FormName }}" maxlength="80" required autocomplete="off"></label>
+        <label class="field"><span>Логин</span>
+          <input type="text" name="login" class="mono" value="{{ .FormLogin }}" maxlength="32" required autocapitalize="none" autocomplete="off" spellcheck="false"></label>
+      </div>
+      <p class="field-hint">Именем подписываются комментарии. Логин: 3–32 символа из a-z, 0-9, точки, дефиса и подчёркивания. Пароль сервис создаст сам.</p>
+      {{ template "users-access" .Groups }}
+      <div class="form-actions"><button type="submit" class="act primary">Создать</button></div>
+    </form>
+  </details>
+  {{- if not .Users }}
+  <p class="empty">Пользователей пока нет.</p>
+  {{- else }}
+  <div class="list">
+    {{- range .Users }}
+    <details class="user{{ if .Disabled }} disabled{{ end }}" id="u-{{ .ID }}" data-login="{{ .Login }}"{{ if .Open }} open{{ end }}>
+      <summary>
+        <span class="u-name"><span class="u-title">{{ .Name }}</span><span class="u-login mono">{{ .Login }}</span></span>
+        <span class="u-stat mono">прототипов: {{ .AccessCount }}</span>
+        <span class="u-stat mono">комментариев: {{ .CommentCount }}</span>
+        <span class="u-last mono">{{ if .LastLoginAt }}вход {{ dt .LastLoginAt }}{{ else }}не входил{{ end }}</span>
+        <span class="u-state">{{ if .Disabled }}<span class="badge off">отключён</span>{{ end }}</span>
+      </summary>
+      <div class="u-body">
+        <form class="u-form" method="post" action="/admin/users/{{ .ID }}/update">
+          <div class="fields">
+            <label class="field"><span>Имя</span>
+              <input type="text" name="name" value="{{ .Name }}" maxlength="80" required autocomplete="off"></label>
+          </div>
+          {{ template "users-access" .Groups }}
+          <div class="form-actions"><button type="submit" class="act primary">Сохранить</button></div>
+        </form>
+        <div class="u-actions">
+          <form method="post" action="/admin/users/{{ .ID }}/reset-password"
+                onsubmit="return confirm('Сбросить пароль «{{ .Name }}»? Прежний пароль и открытые сессии перестанут работать.')">
+            <button type="submit" class="act">Сбросить пароль</button>
+          </form>
+          {{- if .Disabled }}
+          <form method="post" action="/admin/users/{{ .ID }}/enable"><button type="submit" class="act">Включить</button></form>
+          {{- else }}
+          <form method="post" action="/admin/users/{{ .ID }}/disable"><button type="submit" class="act">Отключить</button></form>
+          {{- end }}
+          <form class="u-delete" method="post" action="/admin/users/{{ .ID }}/delete"
+                onsubmit="return confirm('Удалить «{{ .Name }}»? Комментарии останутся с именем.')">
+            <button type="submit" class="danger">Удалить</button>
+          </form>
+        </div>
+      </div>
+    </details>
+    {{- end }}
+  </div>
+  {{- end }}
+</main>
+</body>
+</html>
+{{- end -}}
+
+{{- define "users-access" }}
+      <div class="access">
+        <span class="access-title">Прототипы</span>
+        <p class="field-hint access-hint">Отмеченный прототип виден пользователю на /my. «Публикует версии» даёт ему во вьюере кнопку «Промпт для агента»: его агент скачивает версию и публикует новые через API, только в свои ветки, main остаётся вашей.</p>
+        {{- if not . }}
+        <p class="dim">Живых прототипов нет.</p>
+        {{- end }}
+        {{- range . }}
+        <fieldset class="access-group"><legend>{{ if .Project }}{{ .Project }}{{ else }}без проекта{{ end }}</legend>
+          {{- range .Protos }}
+          <div class="check-row">
+            <label class="check"><input type="checkbox" name="proto" value="{{ .Slug }}"{{ if .Checked }} checked{{ end }}><span class="check-title">{{ .Title }}</span><span class="tag">{{ .Platform }}</span></label>
+            <label class="check check-publish"><input type="checkbox" name="publish" value="{{ .Slug }}"{{ if .Publish }} checked{{ end }}><span>публикует версии</span></label>
+          </div>
+          {{- end }}
+        </fieldset>
+        {{- end }}
+      </div>
+{{- end -}}

@@ -1,0 +1,170 @@
+/* Карта версий. Цвета — те же, что у вьюера (static/viewer.css), собранные в токены; ветки
+   красятся небольшой фиксированной палитрой, main нейтральная. Синего акцента в палитре веток
+   нет: он занят выделением узла и основной кнопкой. */
+
+.pm-overlay { position: fixed; inset: 0; z-index: 100; display: flex; outline: none; }
+.pm-overlay[hidden] { display: none; }
+
+.pm-root {
+  --pm-bg: #0e0e11; --pm-panel: #141418; --pm-card: #18181b; --pm-line: #2a2a2f; --pm-line-soft: #232328;
+  --pm-fg: #f4f4f5; --pm-fg-dim: #a1a1aa; --pm-fg-faint: #8b8b93; --pm-accent: #5aa2f0; --pm-on-accent: #0b0b0e;
+  --pm-danger: #f07a7a;
+  --pm-b0: #a1a1aa; --pm-b1: #c792ea; --pm-b2: #e0b060; --pm-b3: #6fcf97; --pm-b4: #5fc9c9; --pm-b5: #f0907a; --pm-b6: #d98cc0;
+  --pm-sans: -apple-system, system-ui, "Segoe UI", sans-serif;
+  --pm-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  flex: 1; min-width: 0; min-height: 0; display: flex; background: var(--pm-bg); color: var(--pm-fg);
+  font: 13px/1.4 var(--pm-sans); color-scheme: dark;
+}
+.pm-root *, .pm-root *::before, .pm-root *::after { box-sizing: border-box; }
+.pm-dim { color: var(--pm-fg-faint); }
+
+.pm-c0 { --pm-branch: var(--pm-b0); }
+.pm-c1 { --pm-branch: var(--pm-b1); }
+.pm-c2 { --pm-branch: var(--pm-b2); }
+.pm-c3 { --pm-branch: var(--pm-b3); }
+.pm-c4 { --pm-branch: var(--pm-b4); }
+.pm-c5 { --pm-branch: var(--pm-b5); }
+.pm-c6 { --pm-branch: var(--pm-b6); }
+
+/* ── холст ── */
+
+.pm-canvas { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.pm-canvas .react-flow {
+  flex: 1; min-height: 0;
+  --xy-background-color: var(--pm-bg); --xy-background-pattern-dots-color: #2f2f36;
+  --xy-edge-stroke: var(--pm-b0); --xy-edge-stroke-width: 1.5;
+  --xy-minimap-background-color: var(--pm-panel); --xy-minimap-node-background-color: #3f3f46;
+  --xy-minimap-mask-background-color: rgba(14, 14, 17, .7);
+  --xy-controls-button-background-color: var(--pm-card); --xy-controls-button-background-color-hover: #26262b;
+  --xy-controls-button-color: var(--pm-fg); --xy-controls-button-color-hover: var(--pm-fg);
+  --xy-controls-button-border-color: var(--pm-line);
+}
+.pm-canvas .react-flow__controls { border: 1px solid var(--pm-line); border-radius: 8px; overflow: hidden; }
+.pm-canvas .react-flow__controls-button { width: 30px; height: 30px; }
+.pm-canvas .react-flow__controls-button:focus-visible { outline: 2px solid var(--pm-accent); outline-offset: -2px; }
+.pm-minimap { border: 1px solid var(--pm-line); border-radius: 8px; overflow: hidden; }
+.pm-canvas .react-flow__handle { width: 1px; height: 1px; min-width: 0; min-height: 0; border: 0; background: transparent; pointer-events: none; }
+.pm-canvas .react-flow__handle.pm-handle-side { top: 74%; }
+.pm-canvas .react-flow__node { cursor: grab; border-radius: 10px; }
+.pm-canvas .react-flow__node.dragging { cursor: grabbing; }
+.pm-canvas .react-flow__node:focus { outline: none; }
+.pm-canvas .react-flow__node:focus-visible { outline: 2px solid var(--pm-accent); outline-offset: 3px; }
+.pm-canvas .react-flow__edge.pm-edge .react-flow__edge-path,
+.pm-canvas .react-flow__edge.pm-edge-stub .react-flow__edge-path { stroke: var(--pm-branch); }
+.pm-canvas .react-flow__edge.pm-edge-stub .react-flow__edge-path { stroke-dasharray: 5 5; opacity: .75; }
+
+.pm-bar {
+  position: relative; z-index: 6; flex: none; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 12px 8px 16px;
+  background: var(--pm-panel); border-bottom: 1px solid var(--pm-line-soft);
+}
+.pm-title { display: flex; align-items: baseline; gap: 10px; min-width: 0; font-size: 14px; white-space: nowrap; }
+.pm-title-kind { flex: none; font-weight: 600; }
+.pm-title-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--pm-fg-dim); }
+.pm-sub { color: var(--pm-fg-faint); font-size: 12px; white-space: nowrap; }
+.pm-bar-space { flex: 1; }
+.pm-state { margin: 0; padding: 32px 16px; color: var(--pm-fg-dim); }
+
+.pm-btn {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 32px; padding: 0 12px;
+  font: inherit; font-size: 13px; white-space: nowrap; color: var(--pm-fg); background: var(--pm-card);
+  border: 1px solid var(--pm-line); border-radius: 8px; cursor: pointer; text-decoration: none;
+}
+.pm-btn:hover { border-color: var(--pm-fg-faint); text-decoration: none; }
+.pm-btn:focus-visible, .pm-icon:focus-visible { outline: 2px solid var(--pm-accent); outline-offset: 2px; }
+.pm-btn[disabled] { opacity: .5; cursor: default; }
+.pm-btn-primary { background: var(--pm-accent); border-color: var(--pm-accent); color: var(--pm-on-accent); font-weight: 600; }
+.pm-btn-primary:hover { background: #74b0f5; border-color: #74b0f5; }
+.pm-icon {
+  flex: none; width: 32px; height: 32px; display: inline-grid; place-items: center; padding: 0; font: inherit; font-size: 22px; line-height: 1;
+  color: var(--pm-fg-dim); background: none; border: 0; border-radius: 8px; cursor: pointer;
+}
+.pm-icon:hover { color: var(--pm-fg); background: rgba(255, 255, 255, .08); }
+
+/* ── узлы ── */
+
+.pm-node, .pm-stub { width: 100%; height: 100%; border-radius: 10px; }
+.pm-node {
+  display: flex; flex-direction: column; gap: 3px; padding: 9px 11px; overflow: hidden;
+  background: var(--pm-card); border: 1px solid var(--pm-line);
+}
+.pm-node:hover { border-color: #3f3f46; }
+.pm-node.is-current { border-color: var(--pm-fg-dim); }
+.pm-node.is-selected { border-color: var(--pm-accent); box-shadow: 0 0 0 1px var(--pm-accent); }
+.pm-node-top, .pm-node-foot { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.pm-vn { font: 600 15px/20px var(--pm-mono); font-variant-numeric: tabular-nums; }
+.pm-chip {
+  min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 7px;
+  font: 11px/18px var(--pm-mono); color: var(--pm-branch); border: 1px solid var(--pm-branch); border-radius: 999px;
+}
+.pm-chip.pm-c0 { border-color: var(--pm-line); }
+.pm-count { margin-left: auto; flex: none; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--pm-accent); }
+.pm-count.pm-dim { color: var(--pm-fg-faint); }
+.pm-note {
+  flex: 1; min-height: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  font-size: 12px; line-height: 16px; color: var(--pm-fg-dim); overflow-wrap: anywhere;
+}
+.pm-note.pm-dim { color: var(--pm-fg-faint); }
+.pm-node-foot { font-size: 11px; line-height: 16px; color: var(--pm-fg-faint); }
+.pm-date { margin-right: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pm-mark { flex: none; padding: 0 5px; font-size: 10px; line-height: 14px; color: var(--pm-fg-dim); border: 1px solid var(--pm-line); border-radius: 4px; }
+.pm-mark-now { color: var(--pm-fg); border-color: var(--pm-fg-dim); }
+.pm-stub {
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 6px; padding: 9px 11px;
+  border: 1px dashed var(--pm-line); background: transparent; color: var(--pm-fg-faint); font-size: 12px;
+}
+.pm-canvas .react-flow__node-stub { cursor: grab; }
+
+/* ── панель версии ── */
+
+.pm-panel {
+  flex: none; width: 360px; display: flex; flex-direction: column; gap: 12px; padding: 12px 16px 16px; overflow-y: auto;
+  background: var(--pm-panel); border-left: 1px solid var(--pm-line-soft);
+}
+.pm-panel-head { display: flex; align-items: center; gap: 8px; }
+.pm-panel-title { font: 600 18px/1.2 var(--pm-mono); }
+.pm-panel-head .pm-icon { margin-left: auto; }
+.pm-shot {
+  --w: 326; --h: 204; position: relative; flex: none; overflow: hidden; width: calc(var(--w) * 1px); max-width: 100%; height: calc(var(--h) * 1px);
+  background: #17171a; border: 1px solid var(--pm-line); border-radius: 8px;
+}
+.pm-shot.mobile { --h: 320; }
+.pm-preview { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; pointer-events: none; background: #fff; }
+.pm-shot.web .pm-preview { width: 1440px; height: 900px; transform: scale(calc(var(--w) / 1440)); }
+.pm-shot.mobile .pm-preview {
+  --s: calc(var(--h) / 852); width: 393px; height: 852px; left: calc((var(--w) * 1px - 393px * var(--s)) / 2); transform: scale(var(--s));
+}
+.pm-facts { margin: 0; display: grid; gap: 4px; }
+.pm-facts > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.pm-facts dt { color: var(--pm-fg-faint); font-size: 12px; }
+.pm-facts dd { margin: 0; text-align: right; font-size: 12px; color: var(--pm-fg); font-variant-numeric: tabular-nums; }
+.pm-full-note { margin: 0; color: var(--pm-fg-dim); white-space: pre-wrap; overflow-wrap: anywhere; }
+.pm-full-note.pm-dim { color: var(--pm-fg-faint); }
+.pm-fork { margin: 0; padding-top: 12px; border-top: 1px solid var(--pm-line-soft); }
+.pm-label { display: block; margin-bottom: 6px; font-size: 12px; color: var(--pm-fg-faint); }
+.pm-fork-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.pm-fork input {
+  flex: 1 1 120px; min-width: 0; min-height: 32px; padding: 0 10px; font: inherit; font-family: var(--pm-mono);
+  color: var(--pm-fg); background: var(--pm-bg); border: 1px solid var(--pm-line); border-radius: 8px;
+}
+.pm-fork input:focus { outline: none; border-color: var(--pm-accent); }
+.pm-fork input[aria-invalid="true"] { border-color: var(--pm-danger); }
+.pm-fork-error { margin: 6px 0 0; font-size: 12px; color: var(--pm-danger); overflow-wrap: anywhere; }
+
+/* На узком экране панель — лист снизу, а мини-карте места нет: её роль берёт «вписать всё». */
+@media (max-width: 700px) {
+  .pm-root { flex-direction: column; }
+  .pm-panel {
+    width: auto; max-height: 58dvh; border-left: 0; border-top: 1px solid var(--pm-line-soft); border-radius: 16px 16px 0 0;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom)); box-shadow: 0 -8px 30px rgba(0, 0, 0, .4);
+  }
+  .pm-shot { --w: 240; --h: 150; align-self: center; }
+  .pm-shot.mobile { --h: 200; }
+  .pm-sub, .pm-minimap { display: none; }
+  .pm-title-name { color: var(--pm-fg); font-weight: 600; }
+  .pm-title:has(.pm-title-name) .pm-title-kind { display: none; }
+  .pm-bar { padding-left: 12px; gap: 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pm-root * { transition: none !important; animation: none !important; }
+}

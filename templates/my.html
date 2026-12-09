@@ -1,0 +1,36 @@
+{{- define "my.html" -}}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Мои прототипы · proto</title>
+<link rel="icon" href="/static/icon-192.png">
+<link rel="stylesheet" href="/static/account.css">
+</head>
+<body>
+<main class="my">
+  <header class="my-head">
+    <div class="my-who">
+      <h1>Мои прототипы</h1>
+      <p class="my-user">{{ .UserName }}</p>
+    </div>
+    <form method="post" action="/logout"><button type="submit" class="my-out">Выйти</button></form>
+  </header>
+  {{- if not .Items }}
+  <p class="my-empty">Вам пока не открыт ни один прототип. Попросите владельца открыть доступ.</p>
+  {{- else }}
+  <div class="my-list">
+    {{- range .Items }}
+    <a class="my-item" href="{{ .URL }}">
+      <span class="my-title">{{ .Title }}</span>
+      <span class="my-meta">{{ if .Project }}{{ .Project }} · {{ end }}{{ .Platform }} · v{{ .Latest }} · {{ dt .UpdatedAt }}</span>
+      <span class="my-open{{ if .OpenComments }} has{{ end }}">открытых комментариев: {{ .OpenComments }}</span>
+    </a>
+    {{- end }}
+  </div>
+  {{- end }}
+</main>
+</body>
+</html>
+{{- end -}}

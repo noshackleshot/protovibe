@@ -1,0 +1,143 @@
+{{- define "admin.html" -}}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ .Title }}</title>
+<link rel="icon" href="/static/icon-192.png">
+<link rel="stylesheet" href="/static/admin.css">
+<noscript><style>.shot iframe{opacity:1}</style></noscript>
+<script src="/static/admin.js" defer></script>
+</head>
+<body>
+{{ template "admin-nav" .Nav }}
+<main class="wrap">
+  {{- if not .Rows }}
+  <div class="empty">
+    <p>Прототипов пока нет.</p>
+    <p class="hint">Загрузи версию через <code>POST /api/protos/{slug}/versions</code>.</p>
+  </div>
+  {{- else }}
+  <nav class="filters" aria-label="Фильтр" hidden>
+    <div class="chips" role="group" aria-label="Проект">
+      <button type="button" class="chip" data-project="" aria-pressed="true">все</button>
+      {{- range .Projects }}
+      <button type="button" class="chip" data-project="{{ . }}" aria-pressed="false">{{ . }}</button>
+      {{- end }}
+    </div>
+    <label class="toggle"><input type="checkbox" id="only-open"> с открытыми комментариями</label>
+  </nav>
+  <div class="list">
+    {{- range .Live }}{{ template "admin-row" . }}{{ end }}
+  </div>
+  {{- if .Archived }}
+  <section class="archive">
+    <h2 class="group">Архив</h2>
+    <div class="list">
+      {{- range .Archived }}{{ template "admin-row" . }}{{ end }}
+    </div>
+  </section>
+  {{- end }}
+  <p class="no-match" hidden>Под фильтр ничего не подходит.</p>
+  {{- end }}
+</main>
+</body>
+</html>
+{{- end -}}
+
+{{- define "admin-shot" }}
+    {{- if .PreviewSrc }}
+    <iframe src="{{ .PreviewSrc }}" sandbox="allow-scripts" loading="lazy" tabindex="-1" aria-hidden="true" onload="this.classList.add('ready')"></iframe>
+    <a class="shot-link" href="{{ .ViewerURL }}" target="_blank" rel="noopener" aria-label="Открыть «{{ .Title }}»"></a>
+    {{- else }}
+    <span class="shot-label">архив</span>
+    {{- end }}
+{{- end -}}
+
+{{- define "admin-row" }}
+<div class="row{{ if .Archived }} archived{{ end }}" data-slug="{{ .Slug }}" data-project="{{ .Project }}" data-open="{{ .OpenComments }}">
+  <div class="shot thumb {{ .Platform }}">{{ template "admin-shot" . }}
+  </div>
+  <details class="proto"{{ if or .OpenComments .Open }} open{{ end }}>
+    <summary>
+      <span class="p-name"><span class="p-title">{{ .Title }}</span><span class="p-slug mono">{{ .Slug }}</span></span>
+      <span class="p-tags"><span class="tag">{{ .Project }}</span><span class="tag">{{ .Platform }}</span></span>
+      <span class="p-ver mono">v{{ .Latest }}</span>
+      {{ if .OpenComments }}<span class="badge open">{{ .OpenComments }} открыто</span>
+      {{- else if .Comments }}<span class="badge">{{ len .Comments }} закрыто</span>
+      {{- else }}<span class="badge none">без комментариев</span>{{ end }}
+      <span class="p-date mono">{{ dt .UpdatedAt }}</span>
+    </summary>
+    <div class="body">
+      <div class="shot big {{ .Platform }}">{{ template "admin-shot" . }}
+      </div>
+      <div class="side">
+        {{- if not .Archived }}
+        <div class="actions"><a href="{{ .ViewerURL }}" target="_blank" rel="noopener">открыть</a><a href="/admin/protos/{{ .Slug }}/map">карта версий</a></div>
+        {{- end }}
+        <h3>Версии</h3>
+        {{- range .Branches }}
+        <section class="branch" data-branch="{{ .Name }}">
+          <div class="b-head mono"><span class="b-name">{{ .Name }}</span>{{ if .Base }}<span class="dim">от v{{ .Base }}</span>{{ end }}{{ if .Owner }}<span class="c-who user">@{{ .Owner }}</span>{{ end }}</div>
+          {{- if .Versions }}
+          <ol class="versions">
+            {{- range .Versions }}
+            <li{{ if .Head }} class="latest"{{ end }}>
+              {{- if $.Archived }}<span class="vn mono">v{{ .N }}</span>
+              {{- else }}<a class="vn mono" href="{{ .URL }}" target="_blank" rel="noopener">v{{ .N }}</a>{{ end }}
+              <span class="dim mono">{{ dt .CreatedAt }}</span>
+              {{- if .Author }}<span class="v-author">{{ .Author }}</span>{{ end }}
+              {{- if .Note }}<span class="note">{{ .Note }}</span>{{ end }}
+              {{- if .Head }}<span class="v-head">голова</span>{{ end }}
+            </li>
+            {{- end }}
+          </ol>
+          {{- else }}
+          <p class="dim b-empty">версий пока нет</p>
+          {{- end }}
+        </section>
+        {{- end }}
+        {{- if and (not .Archived) .BaseOptions }}
+        <form class="branch-form" method="post" action="/admin/protos/{{ .Slug }}/branches">
+          <input name="name" required maxlength="32" pattern="[a-z0-9][a-z0-9_\-]{0,31}" title="латиница в нижнем регистре, цифры, дефис и подчёркивание; до 32 символов" placeholder="имя ветки" aria-label="Имя новой ветки" autocomplete="off">
+          <select name="from" aria-label="От какой версии">
+            {{- range .BaseOptions }}<option value="{{ . }}"{{ if eq . $.Latest }} selected{{ end }}>от v{{ . }}</option>{{ end }}
+          </select>
+          <button type="submit">новая ветка</button>
+        </form>
+        {{- end }}
+        <h3>Комментарии</h3>
+        {{- if not .Comments }}
+        <p class="dim">Нет.</p>
+        {{- else }}
+        <ol class="comments">
+          {{- range .Comments }}
+          <li class="c {{ .Status }}">
+            <div class="c-head mono">
+              <span class="pin">{{ .N }}</span>
+              <a href="{{ .URL }}" target="_blank" rel="noopener">{{ .ScreenTitle }}</a>
+              <span class="dim">v{{ .Version }}</span>
+              <span class="dim">{{ .Author }}</span>
+              {{ if .UserLogin }}<span class="c-who user mono">@{{ .UserLogin }}</span>{{ else }}<span class="c-who anon">аноним</span>{{ end }}
+              <span class="dim">{{ dt .CreatedAt }}</span>
+              <span class="status">{{ if eq .Status "open" }}открыт{{ else }}закрыт{{ end }}</span>
+            </div>
+            {{- with .Element }}<p class="c-el mono">{{ . }}</p>{{ end }}
+            <p class="c-text">{{ .Text }}</p>
+            {{- if .Reply }}<p class="c-reply">↳ {{ .Reply }}</p>{{ end }}
+          </li>
+          {{- end }}
+        </ol>
+        {{- end }}
+      </div>
+      <div class="danger-zone">
+        <form method="post" action="/admin/protos/{{ .Slug }}/delete"
+              onsubmit="return confirm('Удалить «{{ .Title }}» со всеми версиями и комментариями? Это не отменить.')">
+          <button type="submit" class="danger">удалить</button>
+        </form>
+      </div>
+    </div>
+  </details>
+</div>
+{{- end -}}

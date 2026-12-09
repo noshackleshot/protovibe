@@ -1,0 +1,48 @@
+/* Вход и «Мои прототипы» — страницы ревьюера, поэтому палитра вьюера (static/viewer.css),
+   а не админки. Там цвета зашиты в правила, здесь те же значения собраны в токены. */
+:root {
+  --bg: #0e0e11; --panel: #18181b; --panel-2: #141418; --line: #2a2a2f; --line-soft: #232328;
+  --fg: #f4f4f5; --fg-dim: #a1a1aa; --fg-faint: #71717a;
+  --accent: #5aa2f0; --accent-hover: #74b0f5; --on-accent: #0b0b0e;
+  --warn: #fbbf24; --warn-bg: rgba(251, 191, 36, .16);
+  --sans: -apple-system, system-ui, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; min-height: 100dvh; background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; line-height: 1.45; }
+h1 { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.25; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.auth { display: grid; place-items: center; padding: 24px 16px; }
+.auth-card { width: 100%; max-width: 340px; }
+.auth-card h1 { margin-bottom: 16px; }
+.auth-error { margin: 0 0 14px; padding: 8px 10px; border-radius: 8px; background: var(--warn-bg); color: var(--warn); font-size: 14px; }
+.auth-field { display: block; margin-bottom: 12px; }
+.auth-field span { display: block; margin-bottom: 4px; font-size: 13px; color: var(--fg-dim); }
+.auth-field input { width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; color: var(--fg); font: inherit; font-size: 16px; padding: 10px 12px; }
+.auth-field input:focus { outline: none; border-color: var(--accent); }
+.auth-submit { width: 100%; margin-top: 4px; font: inherit; font-weight: 600; border: 0; border-radius: 8px; padding: 11px 14px; background: var(--accent); color: var(--on-accent); cursor: pointer; }
+.auth-submit:hover { background: var(--accent-hover); }
+.auth-hint { margin: 16px 0 0; font-size: 13px; color: var(--fg-faint); }
+
+.my { max-width: 720px; margin: 0 auto; padding: 24px 16px calc(32px + env(safe-area-inset-bottom)); }
+.my-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.my-who { min-width: 0; }
+.my-user { margin: 2px 0 0; font-size: 13px; color: var(--fg-dim); overflow-wrap: anywhere; }
+.my-head form { margin: 0; flex: none; }
+.my-out { font: inherit; font-size: 13px; background: none; color: var(--fg-dim); border: 1px solid var(--line); border-radius: 8px; padding: 7px 14px; cursor: pointer; }
+.my-out:hover { color: var(--fg); }
+.my-empty { margin: 0; padding: 32px 0; color: var(--fg-dim); }
+.my-list { border-top: 1px solid var(--line-soft); }
+.my-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; align-items: baseline; padding: 14px 4px; border-bottom: 1px solid var(--line-soft); color: inherit; text-decoration: none; }
+.my-item:hover { background: var(--panel-2); }
+.my-title { font-weight: 600; overflow-wrap: anywhere; }
+.my-meta { grid-column: 1; font-size: 13px; color: var(--fg-dim); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.my-open { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: 13px; color: var(--fg-faint); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.my-open.has { color: var(--accent); }
+
+@media (max-width: 560px) {
+  .my-item { grid-template-columns: minmax(0, 1fr); }
+  .my-open { grid-column: 1; grid-row: auto; align-self: auto; }
+}

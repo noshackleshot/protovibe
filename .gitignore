@@ -1,0 +1,27 @@
+# Built binaries
+/proto
+/protovibe
+
+# Local runtime state & credentials
+/data/
+data/
+*.db
+*.db-shm
+*.db-wal
+secrets.json
+
+# Environment files (only .env.example is tracked)
+.env
+.env.*
+!.env.example
+
+# Keys & certificates
+*.pem
+*.key
+*.p12
+*.crt
+
+# Dependencies & OS clutter
+node_modules/
+_map/node_modules/
+.DS_Store

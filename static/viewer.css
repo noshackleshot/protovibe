@@ -1,0 +1,297 @@
+/* Вьюер сам не часть прототипа — поэтому системный шрифт, а не веб-фонт:
+   его не спутать с тем, что нарисовано внутри iframe. */
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--theme-color, #000);
+  font-family: -apple-system, system-ui, "Segoe UI", sans-serif;
+}
+
+.iframe-wrap {
+  position: fixed;
+  inset: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+           env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.iframe-wrap iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  background: #fff;
+}
+
+/* ── область показа: на всё окно, телефон в рамке, десктоп на узком окне ── */
+
+.device, .device-screen { width: 100%; height: 100%; }
+.device-top, .device-bottom, .phone-pick { display: none; }
+
+body[data-view="framed"] .iframe-wrap {
+  padding: 0;
+  background: #17171a;
+}
+/* Экран устройства целиком: зона статус-бара, окно прототипа и нижняя зона стоят колонкой.
+   Размеры приходят переменными из таблицы устройств в viewer.js. */
+body[data-view="framed"] .device {
+  position: absolute; left: var(--device-x, 0); top: var(--device-y, 0);
+  width: calc(var(--screen-w) + 2 * var(--bezel)); height: calc(var(--screen-h) + 2 * var(--bezel));
+  padding: calc(var(--bezel) - 1px); border: 1px solid #2c2c30;
+  border-radius: 67px; background: #0b0b0d;
+  box-shadow: 0 30px 80px -10px rgba(0, 0, 0, .6);
+  transform-origin: 0 0; transform: scale(var(--device-scale, 1));
+}
+body[data-view="framed"] .device-screen {
+  display: flex; flex-direction: column; position: relative; overflow: hidden;
+  border-radius: 55px; background: #0b0b0d;
+}
+body[data-view="framed"] .device-screen iframe {
+  flex: none; height: calc(var(--screen-h) - var(--zone-top-h) - var(--zone-bottom-h));
+}
+body[data-view="framed"] .device-top {
+  display: flex; flex: none; align-items: center; justify-content: space-between; position: relative;
+  height: var(--zone-top-h); background: var(--zone-top, #1d1d21);
+  font: 600 17px/22px -apple-system, system-ui, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums;
+  user-select: none; -webkit-user-select: none;
+}
+body[data-view="framed"] .device-time, body[data-view="framed"] .device-icons { width: 133px; text-align: center; }
+body[data-view="framed"] .device-icons { display: flex; align-items: center; justify-content: center; gap: 6px; }
+body[data-view="framed"] .device-cutout {
+  position: absolute; top: 11px; left: 50%; margin-left: -63px;
+  width: 126px; height: 37px; border-radius: 20px; background: #000;
+}
+body[data-view="framed"] .device-bottom {
+  display: block; flex: none; position: relative; height: var(--zone-bottom-h);
+  background: var(--zone-bottom, #1d1d21);
+}
+body[data-view="framed"] .device-home {
+  position: absolute; left: 50%; bottom: 8px; margin-left: -69.5px;
+  width: 139px; height: 5px; border-radius: 3px; background: currentColor;
+}
+[data-ink="light"] { color: #fff; }
+[data-ink="dark"] { color: #000; }
+
+/* Android: рамка тоньше, углы меньше, вырез — точка камеры; содержимое под статус-бар не
+   заходит, а снизу страница идёт до края экрана, полоска жестов лежит поверх неё. */
+body[data-view="framed"][data-phone="android"] .device { border-radius: 40px; }
+body[data-view="framed"][data-phone="android"] .device-screen { border-radius: 32px; }
+body[data-view="framed"][data-phone="android"] .device-top { padding: 0 22px; font: 500 14px/20px Roboto, system-ui, "Segoe UI", sans-serif; }
+body[data-view="framed"][data-phone="android"] .device-time,
+body[data-view="framed"][data-phone="android"] .device-icons { width: auto; }
+body[data-view="framed"][data-phone="android"] .device-cutout {
+  top: 14px; margin-left: -12px; width: 24px; height: 24px; border-radius: 50%;
+}
+body[data-view="framed"][data-phone="android"] .device-bottom {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 24px; background: transparent; pointer-events: none;
+}
+body[data-view="framed"][data-phone="android"] .device-home { margin-left: -54px; width: 108px; height: 4px; border-radius: 2px; }
+
+/* Выбор устройства стоит слева от рамки: тулбар прижат к правому углу и рамку бы закрыл. */
+body[data-view="framed"] .phone-pick {
+  display: flex; flex-direction: column; gap: 2px; position: absolute;
+  right: calc(100% - var(--device-x, 0px) + 16px); top: calc(var(--device-y, 0px) + 24px);
+  padding: 4px; border-radius: 14px; background: rgba(18, 18, 22, .82); color: #a1a1aa;
+  border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 6px 24px rgba(0, 0, 0, .35);
+}
+.phone-pick-btn {
+  font: inherit; font-size: 13px; line-height: 1.2; padding: 7px 10px; border: 0; border-radius: 10px;
+  background: none; color: inherit; cursor: pointer; text-align: left; white-space: nowrap;
+}
+.phone-pick-btn:hover { background: rgba(255, 255, 255, .1); color: #f4f4f5; }
+.phone-pick-btn.active { background: #5aa2f0; color: #0b0b0e; }
+
+body[data-view="scaled"] .iframe-wrap { overflow: hidden; }
+body[data-view="scaled"] .device {
+  width: 1440px; height: var(--desktop-h, 100%);
+  transform-origin: 0 0; transform: scale(var(--device-scale, 1));
+}
+
+/* ── тулбар ────────────────────────────────────────────── */
+
+.toolbar {
+  position: fixed;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(18, 18, 22, .82);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #f4f4f5;
+  border-radius: 999px;
+  padding: 5px 6px;
+  font-size: 13px;
+  line-height: 1.2;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .35);
+  transition: opacity .15s ease, transform .15s ease;
+}
+.toolbar.collapsed { padding: 0; width: 10px; height: 10px; overflow: hidden; }
+.toolbar.collapsed .tb-idx,
+.toolbar.collapsed .tb-title,
+.toolbar.collapsed .tb-actions { display: none; }
+.toolbar.collapsed { background: rgba(18, 18, 22, .6); }
+.toolbar.collapsed .tb-grip { display: none; }
+
+/* Тулбар можно утащить с дороги: ручка слева, название и свёрнутая точка тоже тянутся.
+   Пока тянем, iframe не должен перехватывать указатель. */
+.tb-grip { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 30px; margin-left: 2px; color: #71717a; cursor: grab; touch-action: none; }
+.tb-grip:hover { color: #d4d4d8; }
+.toolbar.dragging { transition: none; cursor: grabbing; box-shadow: 0 10px 32px rgba(0, 0, 0, .5); }
+.toolbar.dragging .tb-grip { cursor: grabbing; }
+body.tb-dragging { user-select: none; -webkit-user-select: none; }
+body.tb-dragging .iframe-wrap { pointer-events: none; }
+
+/* На телефоне прототип занимает весь экран, и любой плавающий тулбар ляжет на его
+   нижнюю кнопку. Поэтому тулбар — своя полоса под iframe, как панель браузера. */
+@media (max-width: 700px) {
+  .iframe-wrap { bottom: calc(44px + env(safe-area-inset-bottom)); padding-bottom: 0; }
+  .toolbar, .toolbar.collapsed {
+    left: 0; right: 0; bottom: 0; width: auto; height: auto; transform: none;
+    border-radius: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+    background: #111114; border-top: 1px solid rgba(255, 255, 255, .08);
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    justify-content: space-between; overflow: visible;
+  }
+  .toolbar.collapsed .tb-idx, .toolbar.collapsed .tb-title, .toolbar.collapsed .tb-actions { display: revert; }
+  .toolbar .tb-actions { display: flex; }
+  .tb-label { max-width: none; flex: 1; min-width: 0; cursor: default; }
+  .tb-grip { display: none; }
+}
+@media (min-width: 701px) {
+  .toolbar { top: calc(env(safe-area-inset-top) + 12px); right: calc(env(safe-area-inset-right) + 12px); }
+}
+
+.tb-label { display: flex; align-items: center; gap: 6px; background: none; border: 0; color: inherit; font: inherit; padding: 4px 8px; cursor: pointer; white-space: nowrap; max-width: 46vw; overflow: hidden; }
+.tb-idx { color: #a1a1aa; font-variant-numeric: tabular-nums; flex: none; }
+.tb-title { overflow: hidden; text-overflow: ellipsis; }
+
+.tb-actions { display: flex; align-items: center; gap: 2px; }
+.tb-btn {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; border-radius: 50%; border: 0; background: none; color: inherit;
+  cursor: pointer;
+}
+.tb-btn:hover { background: rgba(255, 255, 255, .1); }
+.tb-btn.active { background: #5aa2f0; color: #0b0b0e; }
+.tb-btn[disabled] { opacity: .35; cursor: default; }
+.tb-btn[disabled]:hover { background: none; }
+.tb-qr { display: none; }
+@media (min-width: 701px) { .tb-qr { display: inline-flex; } }
+
+.tb-badge {
+  position: absolute; top: -2px; right: -2px; min-width: 15px; height: 15px; padding: 0 3px;
+  border-radius: 999px; background: #ef4444; color: #fff; font-size: 10px; line-height: 15px;
+  text-align: center; font-variant-numeric: tabular-nums;
+}
+
+.tb-select {
+  font: inherit; background: rgba(255, 255, 255, .08); color: inherit; border: 0; border-radius: 999px;
+  padding: 4px 8px; max-width: 20vw;
+}
+/* Раскрытый список рисует система на своём светлом фоне: белый текст тулбара на нём не виден. */
+.tb-select option, .tb-select optgroup { color: #18181b; background: #fff; }
+
+/* ── модалки: общий фон ───────────────────────────────────── */
+
+.sheet-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, .4); }
+
+/* ── композер комментария ─────────────────────────────────── */
+
+.sheet {
+  position: fixed; z-index: 61; left: 0; right: 0; bottom: 0;
+  background: #18181b; color: #f4f4f5; font-family: -apple-system, system-ui, sans-serif;
+  border-radius: 16px 16px 0 0; padding: 16px; padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  box-shadow: 0 -8px 30px rgba(0, 0, 0, .4);
+}
+@media (min-width: 701px) {
+  .sheet {
+    left: auto; right: 16px; bottom: auto; top: 64px; width: 320px;
+    border-radius: 12px; padding-bottom: 16px;
+  }
+}
+.sheet-head { font-size: 13px; color: #a1a1aa; margin-bottom: 10px; }
+.f-input, .f-textarea {
+  width: 100%; background: #0e0e11; border: 1px solid #2a2a2f; border-radius: 8px; color: #f4f4f5;
+  font: inherit; font-size: 14px; padding: 8px 10px; margin-bottom: 8px; resize: vertical;
+}
+.f-input:focus, .f-textarea:focus { outline: none; border-color: #5aa2f0; }
+.sheet-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.btn { font: inherit; font-size: 13px; border: 0; border-radius: 8px; padding: 7px 14px; cursor: pointer; }
+.btn-ghost { background: none; color: #a1a1aa; }
+.btn-ghost:hover { color: #f4f4f5; }
+.btn-primary { background: #5aa2f0; color: #0b0b0e; font-weight: 600; }
+.btn-primary:hover { background: #74b0f5; }
+.btn-primary[disabled] { opacity: .5; cursor: default; }
+
+/* ── шторка комментариев ──────────────────────────────────── */
+
+.drawer {
+  position: fixed; z-index: 55; background: #141418; color: #f4f4f5;
+  font-family: -apple-system, system-ui, sans-serif; overflow-y: auto;
+  box-shadow: 0 -8px 30px rgba(0, 0, 0, .4);
+}
+@media (max-width: 700px) {
+  .drawer { left: 0; right: 0; bottom: 0; max-height: 72vh; border-radius: 16px 16px 0 0; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); }
+}
+@media (min-width: 701px) {
+  .drawer { right: 0; top: 0; bottom: 0; width: 340px; border-left: 1px solid #232328; padding: 16px; box-shadow: -8px 0 30px rgba(0, 0, 0, .3); }
+}
+.drawer-head { display: flex; justify-content: space-between; align-items: center; font-size: 15px; font-weight: 600; margin-bottom: 10px; position: sticky; top: 0; background: #141418; padding: 4px 0; }
+.drawer-close { background: none; border: 0; color: #a1a1aa; font-size: 22px; line-height: 1; cursor: pointer; }
+.drawer-close:hover { color: #f4f4f5; }
+.drawer-empty { color: #71717a; font-size: 13px; padding: 24px 0; text-align: center; }
+.drawer-group-title { font-size: 12px; color: #71717a; text-transform: uppercase; letter-spacing: .04em; margin: 14px 0 4px; }
+.drawer-group-title:first-child { margin-top: 0; }
+
+.c-item { padding: 8px 0; border-bottom: 1px solid #232328; cursor: pointer; }
+.c-item:last-child { border-bottom: 0; }
+.c-item.resolved { opacity: .5; }
+.c-row { display: flex; align-items: baseline; gap: 6px; font-size: 13px; }
+.c-num { display: inline-flex; flex: none; width: 18px; height: 18px; border-radius: 50%; background: #3f3f46; color: #fff; font-size: 11px; align-items: center; justify-content: center; }
+.c-author { font-weight: 600; }
+.c-time { color: #71717a; font-size: 11px; margin-left: auto; }
+.c-text { margin: 4px 0 0 24px; font-size: 13px; color: #d4d4d8; }
+.c-reply { margin: 6px 0 0 24px; padding-left: 8px; border-left: 2px solid #3f3f46; font-size: 12px; color: #a1a1aa; }
+
+/* ── QR-попап (только десктоп) ────────────────────────────── */
+
+.qr-pop {
+  position: fixed; z-index: 55; top: calc(env(safe-area-inset-top) + 56px); right: 16px;
+  background: #18181b; color: #f4f4f5; font-family: -apple-system, system-ui, sans-serif;
+  border-radius: 12px; padding: 16px; text-align: center; box-shadow: 0 12px 40px rgba(0, 0, 0, .4);
+}
+.qr-pop img { width: 180px; height: 180px; display: block; margin: 0 auto 8px; background: #fff; border-radius: 8px; }
+.qr-hint { font-size: 12px; color: #a1a1aa; }
+
+.sheet-el { margin: -4px 0 8px; font-size: 12px; color: #a1a1aa; overflow-wrap: anywhere; }
+.sheet-el:empty { display: none; }
+.c-el { margin: 4px 0 0 24px; font: 12px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; color: #8b8b93; overflow-wrap: anywhere; }
+.c-gone, .c-approx { margin-left: 8px; font-size: 11px; white-space: nowrap; }
+.c-gone { padding: 1px 6px; border-radius: 6px; background: rgba(251,191,36,.16); color: #fbbf24; text-decoration: none; }
+.c-gone:hover { text-decoration: underline; }
+.c-approx { color: #71717a; }
+.c-ver { margin-left: 8px; font-size: 11px; white-space: nowrap; color: #a1a1aa; }
+.viewer-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 60; max-width: min(92vw, 420px); padding: 10px 14px; border-radius: 10px; background: #18181b; color: #fafafa; font-size: 13px; box-shadow: 0 8px 30px rgba(0,0,0,.45); }
+.viewer-toast[hidden] { display: none; }
+
+/* ── учётная запись: композер «от имени», вход, строка пользователя в шторке ── */
+
+.sheet-as { margin-bottom: 8px; font-size: 13px; color: #a1a1aa; overflow-wrap: anywhere; }
+.sheet-as b { color: #f4f4f5; font-weight: 600; }
+.sheet-login { margin-right: auto; align-self: center; font-size: 13px; color: #5aa2f0; text-decoration: none; }
+.sheet-login:hover { text-decoration: underline; }
+.drawer-user { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid #232328; font-size: 13px; }
+.drawer-user span { margin-right: auto; color: #d4d4d8; overflow-wrap: anywhere; }
+.drawer-user a { color: #5aa2f0; text-decoration: none; }
+.drawer-user a:hover { text-decoration: underline; }
+.drawer-out { font: inherit; background: none; border: 0; padding: 0; color: #a1a1aa; cursor: pointer; }
+
+/* ── промпт для агента ────────────────────────────────────── */
+
+@media (min-width: 701px) { .sheet-agent { width: 440px; } }
+.sheet-note { margin: 0 0 10px; font-size: 13px; line-height: 1.45; color: #d4d4d8; }
+.agent-text { font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; resize: none; white-space: pre-wrap; color-scheme: dark; }
+.drawer-out:hover { color: #f4f4f5; }

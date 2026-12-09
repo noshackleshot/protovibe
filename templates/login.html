@@ -1,0 +1,31 @@
+{{- define "login.html" -}}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Вход · proto</title>
+<link rel="icon" href="/static/icon-192.png">
+<link rel="stylesheet" href="/static/account.css">
+</head>
+<body class="auth">
+<main class="auth-card">
+  <h1>Вход</h1>
+  {{- if .Error }}
+  <p class="auth-error" role="alert">{{ .Error }}</p>
+  {{- end }}
+  <form id="login-form" method="post" action="/login">
+    {{- if .Next }}
+    <input type="hidden" name="next" value="{{ .Next }}">
+    {{- end }}
+    <label class="auth-field"><span>Логин</span>
+      <input type="text" name="login" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="64" required autofocus></label>
+    <label class="auth-field"><span>Пароль</span>
+      <input type="password" name="password" autocomplete="current-password" maxlength="200" required></label>
+    <button type="submit" class="auth-submit">Войти</button>
+  </form>
+  <p class="auth-hint">Учётную запись выдаёт владелец прототипа. Забыли пароль — попросите сбросить.</p>
+</main>
+</body>
+</html>
+{{- end -}}

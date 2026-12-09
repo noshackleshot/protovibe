@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Заявки</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #f4f6fb;
+      color: #17213a;
+      font: 1rem/1.55 system-ui, sans-serif;
+    }
+    [hidden] { display: none !important; }
+    .wrap { width: min(100% - 2rem, 42rem); margin-inline: auto; }
+    header { background: #fff; border-bottom: 1px solid #dfe4ef; }
+    header .wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: .5rem 1rem;
+      padding-block: .9rem;
+    }
+    .brand { font-weight: 750; }
+    .badge, .status {
+      display: inline-block;
+      width: fit-content;
+      border-radius: 999px;
+      padding: .2rem .65rem;
+      font-size: .85rem;
+    }
+    .badge { background: #f0f2f8; color: #465371; }
+    .status { background: #e6f4eb; color: #1c593b; font-weight: 650; }
+    main { padding-block: clamp(1.5rem, 6vw, 3.5rem); }
+    h1 { margin: 0 0 1rem; font-size: clamp(1.65rem, 5vw, 2.4rem); line-height: 1.15; }
+    h2 { margin: 0; font-size: 1.2rem; line-height: 1.3; }
+    .card {
+      background: #fff;
+      border: 1px solid #dfe4ef;
+      border-radius: 1rem;
+      padding: clamp(1rem, 4vw, 1.5rem);
+    }
+    .summary {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+    .summary .status { margin-top: .55rem; }
+    a { color: #3443ab; font-weight: 650; }
+    .open {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      padding: .55rem 1rem;
+      border-radius: .65rem;
+      background: #3443ab;
+      color: #fff;
+      text-decoration: none;
+    }
+    .open:hover { background: #29358e; }
+    .back { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: .65rem; }
+    :focus-visible { outline: 3px solid #4658d4; outline-offset: 4px; }
+    dl, dd { margin: 0; }
+    dt { font-weight: 700; }
+    dd { margin-top: .3rem; }
+    dl > div + div { border-top: 1px solid #dfe4ef; margin-top: 1rem; padding-top: 1rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <span class="brand">Внутренние улучшения</span>
+      <span class="badge">Демонстрация · agentflowcheck</span>
+    </div>
+  </header>
+  <main class="wrap">
+    <section id="screen-home" data-screen="home" aria-labelledby="home-title">
+      <h1 id="home-title" tabindex="-1">Заявки</h1>
+      <article class="card summary" aria-labelledby="request-summary">
+        <div>
+          <h2 id="request-summary">Единый шаблон передачи задач</h2>
+          <span class="status">На рассмотрении</span>
+        </div>
+        <a class="open" href="#/detail" data-go="detail">Открыть</a>
+      </article>
+    </section>
+    <section id="screen-detail" data-screen="detail" aria-labelledby="detail-title" hidden>
+      <a class="back" href="#/home" data-go="home">К списку заявок</a>
+      <h1 id="detail-title" tabindex="-1">Единый шаблон передачи задач</h1>
+      <dl class="card" id="request-details">
+        <div>
+          <dt>Описание</dt>
+          <dd>Подготовить общий шаблон для передачи задач между командами. В шаблоне указать, что нужно сделать, какие решения уже приняты и кто отвечает за следующий шаг.</dd>
+        </div>
+        <div>
+          <dt>Статус</dt>
+          <dd><span class="status">На рассмотрении</span></dd>
+        </div>
+        <!-- DEADLINE_SLOT -->
+      </dl>
+    </section>
+  </main>
+  <script>
+    const screens = document.querySelectorAll('[data-screen]');
+    const screenInfo = [{id: 'home', title: 'Заявки'}, {id: 'detail', title: 'Карточка заявки'}];
+
+    function notifyViewer(route) {
+      if (window.parent === window) return;
+      const index = screenInfo.findIndex(screen => screen.id === route);
+      window.parent.postMessage({type: 'proto:screen', id: route, title: screenInfo[index].title, index: index + 1, total: screenInfo.length}, '*');
+    }
+
+    function showScreen(moveFocus) {
+      const route = location.hash === '#/detail' ? 'detail' : 'home';
+      if (location.hash !== '#/' + route) {
+        history.replaceState(null, '', '#/' + route);
+      }
+
+      for (const screen of screens) {
+        screen.hidden = screen.dataset.screen !== route;
+        screen.classList.toggle('is-active', !screen.hidden);
+        if (!screen.hidden && moveFocus) {
+          screen.querySelector('h1').focus();
+        }
+      }
+      notifyViewer(route);
+    }
+
+    window.addEventListener('message', event => {
+      if (event.source !== window.parent || !event.data || event.data.type !== 'proto:go') return;
+      if (screenInfo.some(screen => screen.id === event.data.screen)) location.hash = '#/' + event.data.screen;
+    });
+    window.addEventListener('hashchange', () => showScreen(true));
+    const initialScreen = location.hash === '#/detail' ? 'detail' : 'home';
+    if (window.parent !== window) window.parent.postMessage({type: 'proto:ready', v: 1, screens: screenInfo, screen: initialScreen, platform: 'web', title: 'Заявки'}, '*');
+    showScreen(false);
+  </script>
+</body>
+</html>
