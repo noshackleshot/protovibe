@@ -15,7 +15,7 @@ https://github.com/user-attachments/assets/ab8ef580-2024-4ba1-a1c9-ff32b2d9ace6
 <details>
 <summary>Музыка в ролике</summary>
 
-Барабаны — Spencer Tweedy, [Drumprints](https://spencertweedy.com/drumprints), записи «DP2301 Longform 101» и «DP2301 Contact Sheet 101 A». Бас — YellowTree, [Bass Groove #69 [raw]](https://freesound.org/s/811772/). Обе записи опубликованы под [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) и смонтированы и сведены для ролика.
+Барабаны — Spencer Tweedy, [Drumprints](https://spencertweedy.com/drumprints), записи «DP2301 Longform 101» и «DP2301 Contact Sheet 101 A». Бас — YellowTree, [Bass Groove #69 [raw]](https://freesound.org/s/811772/). Записи опубликованы под [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Для ролика фрагменты смонтированы и сведены.
 
 </details>
 
