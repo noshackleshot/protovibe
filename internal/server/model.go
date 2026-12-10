@@ -104,8 +104,20 @@ type Comment struct {
 	CreatedAt  time.Time      `json:"created_at"`
 	ResolvedAt *time.Time     `json:"resolved_at,omitempty"`
 	// Учётная запись автора. У анонимных комментариев пусто, и user_login в JSON нет.
-	UserID    string `json:"-"`
-	UserLogin string `json:"user_login,omitempty"`
+	UserID    string         `json:"-"`
+	UserLogin string         `json:"user_login,omitempty"`
+	Replies   []CommentReply `json:"replies,omitempty"`
+}
+
+// CommentReply — сообщение в треде обсуждения под пин-комментарием.
+type CommentReply struct {
+	ID        string    `json:"id"`
+	CommentID string    `json:"comment_id"`
+	Author    string    `json:"author"`
+	Text      string    `json:"text"`
+	CreatedAt time.Time `json:"created_at"`
+	UserID    string    `json:"-"`
+	UserLogin string    `json:"user_login,omitempty"`
 }
 
 // CommentTarget — к какому элементу экрана оставлен комментарий. Собирает слой пинов

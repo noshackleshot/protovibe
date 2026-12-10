@@ -669,6 +669,37 @@
     });
   }
 
+  let openReplyId = null;
+
+  async function submitReply(c, authorInput, textInput, btn) {
+    const text = textInput.value.trim();
+    const author = authorInput ? authorInput.value.trim() : undefined;
+    if (!text || author === '') {
+      (author === '' ? authorInput : textInput).focus();
+      return;
+    }
+    if (authorInput) {
+      try { localStorage.setItem(AUTHOR_KEY, author); } catch (e) { /* приватный режим */ }
+    }
+    btn.disabled = true;
+    try {
+      const res = await fetch('/p/' + cfg.token + '/comments/' + encodeURIComponent(c.id) + '/replies', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ author, text }),
+      });
+      if (!res.ok) throw new Error(await res.text() || 'ошибка отправки');
+      const created = await res.json();
+      if (!Array.isArray(c.replies)) c.replies = [];
+      c.replies.push(created);
+      openReplyId = null;
+      renderDrawer();
+    } catch (err) {
+      alert('Не удалось отправить ответ: ' + err.message);
+      btn.disabled = false;
+    }
+  }
+
   function renderCommentItem(c) {
     const el = document.createElement('div');
     el.className = 'c-item' + (c.status === 'resolved' ? ' resolved' : '');
@@ -723,15 +754,116 @@
     text.textContent = c.text;
     el.appendChild(text);
 
+    const replies = Array.isArray(c.replies) ? c.replies : [];
+    if (replies.length) {
+      const thread = document.createElement('div');
+      thread.className = 'c-thread';
+      replies.forEach((rep) => {
+        const msg = document.createElement('div');
+        msg.className = 'c-msg';
+        const mHead = document.createElement('div');
+        mHead.className = 'c-msg-head';
+        const mAuthor = document.createElement('span');
+        mAuthor.className = 'c-msg-author';
+        mAuthor.textContent = rep.author;
+        const mTime = document.createElement('span');
+        mTime.className = 'c-time';
+        mTime.textContent = relTime(rep.created_at);
+        mHead.append(mAuthor, mTime);
+        const mText = document.createElement('div');
+        mText.className = 'c-msg-text';
+        mText.textContent = rep.text;
+        msg.append(mHead, mText);
+        thread.appendChild(msg);
+      });
+      el.appendChild(thread);
+    }
+
     if (c.reply) {
       const reply = document.createElement('div');
       reply.className = 'c-reply';
-      reply.textContent = c.reply;
+      reply.textContent = '✓ ' + c.reply;
       el.appendChild(reply);
     }
 
+    if (c.status !== 'resolved') {
+      const actions = document.createElement('div');
+      actions.className = 'c-actions';
+      const replyBtn = document.createElement('button');
+      replyBtn.type = 'button';
+      replyBtn.className = 'c-reply-btn';
+      replyBtn.dataset.replyToggle = c.id;
+      replyBtn.textContent = openReplyId === c.id ? 'Скрыть' : 'Ответить';
+      replyBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openReplyId = openReplyId === c.id ? null : c.id;
+        renderDrawer();
+        if (openReplyId === c.id) {
+          const card = drawerBody.querySelector('.c-item[data-id="' + CSS.escape(c.id) + '"]');
+          const first = card && (card.querySelector('.c-reply-author:placeholder-shown') || card.querySelector('.c-reply-input'));
+          if (first) first.focus();
+        }
+      });
+      actions.appendChild(replyBtn);
+      el.appendChild(actions);
+
+      if (openReplyId === c.id) {
+        const form = document.createElement('div');
+        form.className = 'c-reply-form';
+        let authorInput = null;
+        if (composerAuthor) {
+          authorInput = document.createElement('input');
+          authorInput.type = 'text';
+          authorInput.className = 'f-input c-reply-author';
+          authorInput.placeholder = 'Ваше имя';
+          authorInput.maxLength = 80;
+          try { authorInput.value = localStorage.getItem(AUTHOR_KEY) || ''; } catch (e) { /* приватный режим */ }
+          form.appendChild(authorInput);
+        }
+        const textInput = document.createElement('textarea');
+        textInput.className = 'f-textarea c-reply-input';
+        textInput.rows = 2;
+        textInput.placeholder = 'Ответить в тред…';
+        textInput.maxLength = 4000;
+        form.appendChild(textInput);
+
+        const bar = document.createElement('div');
+        bar.className = 'c-reply-bar';
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'btn btn-ghost c-reply-cancel';
+        cancelBtn.textContent = 'Отмена';
+        cancelBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openReplyId = null;
+          renderDrawer();
+        });
+        const sendBtn = document.createElement('button');
+        sendBtn.type = 'button';
+        sendBtn.className = 'btn btn-primary c-reply-submit';
+        sendBtn.textContent = 'Отправить';
+        sendBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          submitReply(c, authorInput, textInput, sendBtn);
+        });
+        textInput.addEventListener('keydown', (e) => {
+          if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+            e.preventDefault();
+            submitReply(c, authorInput, textInput, sendBtn);
+          } else if (e.key === 'Escape') {
+            e.stopPropagation();
+            openReplyId = null;
+            renderDrawer();
+          }
+        });
+        bar.append(cancelBtn, sendBtn);
+        form.appendChild(bar);
+        el.appendChild(form);
+      }
+    }
+
     el.addEventListener('click', (e) => {
-      if (e.target.closest('a')) return;
+      if (e.target.closest('a, button, input, textarea, .c-reply-form')) return;
       if (gone(c)) location.href = versionURL(c);
       else {
         const m = commentDevice(c);

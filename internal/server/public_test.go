@@ -514,3 +514,71 @@ func TestViewerIframeCacheKey(t *testing.T) {
 		t.Fatalf("iframe address must carry the pin layer revision")
 	}
 }
+
+func TestPublicCommentReplies(t *testing.T) {
+	app, token := setupDemoProto(t)
+
+	// Второй прототип для проверки изоляции по токену.
+	up2 := uploadVersion(t, app, "other-proto", basicManifest(), demoBundle(t))
+	if up2.Code != http.StatusCreated {
+		t.Fatalf("upload other: %d %s", up2.Code, up2.Body.String())
+	}
+	var other struct{ Token string }
+	_ = json.Unmarshal(up2.Body.Bytes(), &other)
+
+	rec := postComment(app, token, `{"version":1,"screen":"home","x":0.5,"y":120,"text":"Пробуем тёмную тему?","author":"Алина"}`)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create comment: %d %s", rec.Code, rec.Body.String())
+	}
+	var c Comment
+	_ = json.Unmarshal(rec.Body.Bytes(), &c)
+
+	// Чужой токен не может отвечать в тред другого прототипа.
+	req := httptest.NewRequest(http.MethodPost, "/p/"+other.Token+"/comments/"+c.ID+"/replies",
+		strings.NewReader(`{"author":"Макс","text":"Чужой тред"}`))
+	req.RemoteAddr = "127.0.0.1:9001"
+	rec = httptest.NewRecorder()
+	app.routes().ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("cross-proto reply: expected 404, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// Пустой текст отклоняется.
+	req = httptest.NewRequest(http.MethodPost, "/p/"+token+"/comments/"+c.ID+"/replies",
+		strings.NewReader(`{"author":"Макс","text":"   "}`))
+	req.RemoteAddr = "127.0.0.1:9002"
+	rec = httptest.NewRecorder()
+	app.routes().ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("empty reply: expected 400, got %d", rec.Code)
+	}
+
+	// Валидный ответ попадает в тред и возвращается в GET /p/{token}/comments.
+	req = httptest.NewRequest(http.MethodPost, "/p/"+token+"/comments/"+c.ID+"/replies",
+		strings.NewReader(`{"author":"Макс","text":"Да, делаем Graphite и сравним со светлой."}`))
+	req.RemoteAddr = "127.0.0.1:9003"
+	rec = httptest.NewRecorder()
+	app.routes().ServeHTTP(rec, req)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create reply: expected 201, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var created CommentReply
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
+		t.Fatalf("decode reply: %v", err)
+	}
+	if created.CommentID != c.ID || created.Author != "Макс" || created.ID == "" {
+		t.Fatalf("unexpected reply: %+v", created)
+	}
+
+	listRec := get(app, "/p/"+token+"/comments", nil)
+	if listRec.Code != http.StatusOK {
+		t.Fatalf("list comments: %d", listRec.Code)
+	}
+	var list []Comment
+	if err := json.Unmarshal(listRec.Body.Bytes(), &list); err != nil || len(list) != 1 {
+		t.Fatalf("decode comments: %v (%s)", err, listRec.Body.String())
+	}
+	if len(list[0].Replies) != 1 || list[0].Replies[0].Text != "Да, делаем Graphite и сравним со светлой." {
+		t.Fatalf("expected 1 reply on comment, got %+v", list[0].Replies)
+	}
+}

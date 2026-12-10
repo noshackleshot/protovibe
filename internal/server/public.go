@@ -466,3 +466,78 @@ func (a *App) handlePublicCommentCreate(w http.ResponseWriter, r *http.Request) 
 	a.trackComment(r, proto, c)
 	writeJSON(w, http.StatusCreated, c)
 }
+
+type replyInput struct {
+	Author string `json:"author"`
+	Text   string `json:"text"`
+}
+
+func (a *App) handlePublicCommentReply(w http.ResponseWriter, r *http.Request) {
+	proto, ok := a.lookupToken(w, r)
+	if !ok {
+		return
+	}
+
+	ip := clientIP(r.RemoteAddr, r.Header.Get("X-Forwarded-For"))
+	if !a.ipLimiter.Allow(ip) {
+		http.Error(w, "слишком много комментариев, подожди минуту", http.StatusTooManyRequests)
+		return
+	}
+	if !a.tokenLimiter.Allow(proto.Token) {
+		http.Error(w, "слишком много комментариев к этому прототипу за последний час", http.StatusTooManyRequests)
+		return
+	}
+
+	c, err := a.st.Comment(r.PathValue("id"))
+	if errors.Is(err, errNotFound) || (err == nil && c.ProtoID != proto.ID) {
+		http.Error(w, "комментарий не найден", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	var in replyInput
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&in); err != nil {
+		http.Error(w, "bad json: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+	in.Text = strings.TrimSpace(in.Text)
+	in.Author = strings.TrimSpace(in.Author)
+	user, signed := a.currentUser(r)
+	if signed {
+		if err := a.sameOrigin.Check(r); err != nil {
+			http.Error(w, "cross-origin request", http.StatusForbidden)
+			return
+		}
+		in.Author = user.Name
+	}
+
+	switch {
+	case utf8.RuneCountInString(in.Text) < 1 || utf8.RuneCountInString(in.Text) > 4000:
+		http.Error(w, "text: 1..4000 символов", http.StatusBadRequest)
+		return
+	case utf8.RuneCountInString(in.Author) < 1 || utf8.RuneCountInString(in.Author) > 80:
+		http.Error(w, "author: 1..80 символов", http.StatusBadRequest)
+		return
+	}
+
+	rep := CommentReply{
+		ID:        newCommentID(),
+		CommentID: c.ID,
+		Author:    in.Author,
+		Text:      in.Text,
+		CreatedAt: time.Now().UTC(),
+	}
+	if signed {
+		rep.UserID, rep.UserLogin = user.ID, user.Login
+	}
+	if err := a.st.CreateCommentReply(&rep); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	a.notifyReply(proto, c, rep)
+	writeJSON(w, http.StatusCreated, rep)
+}

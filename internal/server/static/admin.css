@@ -123,6 +123,9 @@ button.danger:focus-visible { outline: 2px solid var(--danger); outline-offset: 
 .status { margin-left: auto; color: var(--accent-fg); }
 .c-el { margin: 4px 0 0 32px; font-size: 12px; color: var(--fg-dim); overflow-wrap: anywhere; }
 .c-text { margin: 4px 0 0 32px; color: var(--fg); white-space: pre-wrap; overflow-wrap: anywhere; }
+.c-thread { margin: 6px 0 0 32px; padding-left: 10px; border-left: 2px solid var(--border); display: flex; flex-direction: column; gap: 4px; }
+.c-msg { font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.c-msg-author { font-weight: 600; }
 .c-reply { margin: 4px 0 0 32px; color: var(--fg-dim); white-space: pre-wrap; overflow-wrap: anywhere; }
 .resolved .pin { background: var(--line); color: var(--fg-dim); }
 .resolved .status { color: var(--fg-faint); }
