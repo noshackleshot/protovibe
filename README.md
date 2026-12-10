@@ -10,7 +10,7 @@
 
 **51 секунда.** Два участника обсуждают изменения в прототипе Kora One. В карте видно, откуда взялись ветки Chalk и Graphite. Затем в ролике можно сравнить результат с исходником и открыть его на телефоне по QR.
 
-https://github.com/user-attachments/assets/ab8ef580-2024-4ba1-a1c9-ff32b2d9ace6
+https://github.com/user-attachments/assets/269717fd-c522-4b0c-a0e1-f5bb2a037bf4
 
 <details>
 <summary>Музыка в ролике</summary>
