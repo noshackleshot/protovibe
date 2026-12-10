@@ -8,7 +8,7 @@
 
 ## Демо
 
-https://github.com/user-attachments/assets/269717fd-c522-4b0c-a0e1-f5bb2a037bf4
+https://github.com/user-attachments/assets/1b7cbc6f-2188-44ec-bb6e-9d696fd527e0
 
 <details>
 <summary>Музыка в ролике</summary>

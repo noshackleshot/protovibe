@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 	"time"
 )
 
@@ -459,6 +460,49 @@ func (a *App) handleResolveComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, c)
+}
+
+func (a *App) handleAdminCommentReply(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	c, err := a.st.Comment(id)
+	if errors.Is(err, errNotFound) {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	var in replyInput
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&in); err != nil {
+		http.Error(w, "bad json", http.StatusBadRequest)
+		return
+	}
+	in.Text = strings.TrimSpace(in.Text)
+	in.Author = strings.TrimSpace(in.Author)
+	if in.Author == "" {
+		in.Author = "Автор"
+	}
+	if utf8.RuneCountInString(in.Text) < 1 || utf8.RuneCountInString(in.Text) > 4000 {
+		http.Error(w, "text: 1..4000 символов", http.StatusBadRequest)
+		return
+	}
+	if utf8.RuneCountInString(in.Author) > 80 {
+		http.Error(w, "author: 1..80 символов", http.StatusBadRequest)
+		return
+	}
+	rep := CommentReply{
+		ID:        newCommentID(),
+		CommentID: c.ID,
+		Author:    in.Author,
+		Text:      in.Text,
+		CreatedAt: time.Now().UTC(),
+	}
+	if err := a.st.CreateCommentReply(&rep); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, http.StatusCreated, rep)
 }
 
 func (a *App) handleRotateToken(w http.ResponseWriter, r *http.Request) {

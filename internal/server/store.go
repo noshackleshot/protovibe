@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -65,6 +66,16 @@ CREATE TABLE IF NOT EXISTS comments (
   resolved_at TEXT
 );
 CREATE UNIQUE INDEX IF NOT EXISTS comments_proto_n ON comments(proto_id, n);
+
+CREATE TABLE IF NOT EXISTS comment_replies (
+  id         TEXT PRIMARY KEY,
+  comment_id TEXT NOT NULL REFERENCES comments(id) ON DELETE CASCADE,
+  author     TEXT NOT NULL,
+  text       TEXT NOT NULL,
+  user_id    TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS comment_replies_comment ON comment_replies(comment_id, created_at);
 
 CREATE TABLE IF NOT EXISTS users (
   id            TEXT PRIMARY KEY,
@@ -370,6 +381,7 @@ func (s *Store) PurgeProto(id string) error {
 	}
 	defer tx.Rollback()
 	for _, q := range []string{
+		`DELETE FROM comment_replies WHERE comment_id IN (SELECT id FROM comments WHERE proto_id = ?)`,
 		`DELETE FROM comments WHERE proto_id = ?`,
 		`DELETE FROM versions WHERE proto_id = ?`,
 		`DELETE FROM branches WHERE proto_id = ?`,
@@ -692,7 +704,56 @@ func (s *Store) Comment(id string) (Comment, error) {
 	if errors.Is(err, sql.ErrNoRows) {
 		return c, errNotFound
 	}
-	return c, err
+	if err != nil {
+		return c, err
+	}
+	replies, err := s.repliesForComments([]string{c.ID})
+	if err != nil {
+		return c, err
+	}
+	c.Replies = replies[c.ID]
+	return c, nil
+}
+
+func (s *Store) CreateCommentReply(r *CommentReply) error {
+	_, err := s.db.Exec(
+		`INSERT INTO comment_replies (id, comment_id, author, text, user_id, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+		r.ID, r.CommentID, r.Author, r.Text, nullString(r.UserID), r.CreatedAt.Format(time.RFC3339),
+	)
+	return err
+}
+
+func (s *Store) repliesForComments(ids []string) (map[string][]CommentReply, error) {
+	out := map[string][]CommentReply{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	marks := make([]string, len(ids))
+	args := make([]any, len(ids))
+	for i, id := range ids {
+		marks[i] = "?"
+		args[i] = id
+	}
+	q := `SELECT cr.id, cr.comment_id, cr.author, cr.text, cr.created_at,
+		COALESCE(cr.user_id, ''), COALESCE(u.login, '')
+		FROM comment_replies cr LEFT JOIN users u ON u.id = cr.user_id
+		WHERE cr.comment_id IN (` + strings.Join(marks, ",") + `)
+		ORDER BY cr.created_at, cr.rowid`
+	rows, err := s.db.Query(q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var r CommentReply
+		var created string
+		if err := rows.Scan(&r.ID, &r.CommentID, &r.Author, &r.Text, &created, &r.UserID, &r.UserLogin); err != nil {
+			return nil, err
+		}
+		r.CreatedAt, _ = time.Parse(time.RFC3339, created)
+		out[r.CommentID] = append(out[r.CommentID], r)
+	}
+	return out, rows.Err()
 }
 
 type CommentFilter struct {
@@ -718,14 +779,26 @@ func (s *Store) Comments(protoID string, f CommentFilter) ([]Comment, error) {
 	}
 	defer rows.Close()
 	var out []Comment
+	var ids []string
 	for rows.Next() {
 		c, err := scanComment(rows)
 		if err != nil {
 			return nil, err
 		}
 		out = append(out, c)
+		ids = append(ids, c.ID)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	replies, err := s.repliesForComments(ids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].Replies = replies[out[i].ID]
+	}
+	return out, nil
 }
 
 func (s *Store) OpenCommentCount(protoID string) (int, error) {

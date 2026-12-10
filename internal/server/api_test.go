@@ -220,3 +220,44 @@ func TestAPICommentsExposeTarget(t *testing.T) {
 	}
 	checkTarget(t, list[0])
 }
+
+func TestAPICommentRepliesAndPurge(t *testing.T) {
+	app, token := setupDemoProto(t)
+	rec := postComment(app, token, `{"version":1,"screen":"home","x":0.4,"y":80,"text":"Уточним кнопку?","author":"Алина"}`)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body.String())
+	}
+	var c Comment
+	_ = json.Unmarshal(rec.Body.Bytes(), &c)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/comments/"+c.ID+"/replies",
+		strings.NewReader(`{"author":"Агент","text":"Готовлю две ветки для сравнения."}`))
+	req.Header.Set("Authorization", "Bearer "+testToken)
+	rec = httptest.NewRecorder()
+	app.routes().ServeHTTP(rec, req)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("api reply: expected 201, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/api/protos/demo-proto/comments?status=open", nil)
+	req.Header.Set("Authorization", "Bearer "+testToken)
+	rec = httptest.NewRecorder()
+	app.routes().ServeHTTP(rec, req)
+	var list []Comment
+	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil || len(list) != 1 || len(list[0].Replies) != 1 {
+		t.Fatalf("unexpected api comments: %d %s", rec.Code, rec.Body.String())
+	}
+	if list[0].Replies[0].Author != "Агент" {
+		t.Fatalf("unexpected reply author: %+v", list[0].Replies[0])
+	}
+
+	proto := mustProto(t, app, "demo-proto")
+	if err := app.st.PurgeProto(proto.ID); err != nil {
+		t.Fatalf("purge: %v", err)
+	}
+	var left int
+	_ = app.st.db.QueryRow(`SELECT COUNT(*) FROM comment_replies`).Scan(&left)
+	if left != 0 {
+		t.Fatalf("expected 0 replies after PurgeProto, got %d", left)
+	}
+}

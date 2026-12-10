@@ -218,6 +218,7 @@ DOM (в том числе атрибутов: смена темы классом
 | GET | `/api/protos` | список: slug, title, project, platform, latest (голова `main`), open_comments, updated_at, url |
 | GET | `/api/protos/{slug}` | Личный токен: да. Мета + версии + url + `branches: [{name, base, head, owner?}]` (`main` первой); у каждой версии `Branch` и `Parent`, у опубликованной пользователем ещё `Author` (его имя) и `AuthorLogin` (логин, пока учётная запись жива) |
 | GET | `/api/protos/{slug}/comments?status=open\|resolved\|all&version=n` | Личный токен: да. Комментарии; у привязанных к элементу — `target`: описание элемента (`target.element`), локатор, снимок состояния, размер окна; у оставленных из-под учётной записи — `user_login`: её логин (у анонимных поля нет) |
+| POST | `/api/comments/{id}/replies` | `{text, author?}` → 201, добавляет ответ в тред комментария без закрытия (`author` по умолчанию «Автор») |
 | POST | `/api/comments/{id}/resolve` | `{reply?}` → закрыт, ответ виден ревьюеру |
 | POST | `/api/protos/{slug}/rotate` | новый token, старые ссылки умирают |
 | DELETE | `/api/protos/{slug}` | в архив, ссылки 404 |
@@ -230,7 +231,8 @@ DOM (в том числе атрибутов: смена темы классом
 | GET | `/p/{token}/versions` | дерево версий (JSON) для вьюера и карты версий, см. «Ветки» |
 | GET | `/p/{token}/manifest.webmanifest` | PWA-манифест: `start_url=/p/{token}`, `display=standalone` |
 | GET | `/p/{token}/qr.png` | QR на ссылку вьюера |
-| GET | `/p/{token}/comments` | комментарии (JSON), те же поля, включая `user_login` (логин учётной записи, отсутствует у анонимных) |
+| GET | `/p/{token}/comments` | комментарии (JSON), включая `replies` (тред обсуждения под пином) и `user_login` (логин учётной записи, отсутствует у анонимных) |
+| POST | `/p/{token}/comments/{id}/replies` | `{author, text}` → 201, добавляет сообщение в тред под комментарием `id` этого прототипа (404 на чужой или несуществующий `id`; с кукой `proto_session` имя подставляется из сессии) |
 | POST | `/p/{token}/comments` | `{version, screen, x, y, anchor?, text, author, target?}` — `"target"` из `pins:pick` как есть; без него комментарий старого формата. Невалидная привязка — 400: `locator.v` не 1, пустые `sel` и `path`, `sel` длиннее 512 или `path` длиннее 1024 байт, тег не `^[a-z][a-z0-9-]{0,31}$`, подпись длиннее 200 символов, `fx`/`fy` вне [0,1], в `state` больше 64 ключей или не скаляр, сторона `viewport` вне 1..20000, весь `target` больше 16 КБ. С действующей кукой `proto_session` поле `author` игнорируется: комментарий подписан именем пользователя, в ответе есть `user_login`. Доступ пользователя к прототипу при этом не проверяется: ссылка остаётся capability. Без куки (или с кукой истёкшей сессии, отключённого пользователя) `author` обязателен, как раньше |
 | POST | `/p/{token}/views` | `{version, screen, referrer?, language?, screen_width?, screen_height?}` — вьюер шлёт на каждый `proto:screen`; сервис пересылает в Rybbit pageview `/{slug}/{screen}?v={n}`, токен туда не уходит. 204 |
 | POST | `/p/{token}/agent-prompt` | `{version}` → `{prompt, expires_at}`: текст для агента пользователя и новый личный токен внутри него. Нужны кука `proto_session`, право публикации в этом прототипе и запрос с того же origin: 401 без сессии, 403 без права или с чужого origin, 400 у неизвестной версии, 429 после 30 запросов за час. Ответ не кешируется |

@@ -230,6 +230,7 @@ func (a *App) routes() http.Handler {
 	app.HandleFunc("GET /p/{token}/versions", a.handlePublicVersions)
 	app.HandleFunc("GET /p/{token}/comments", a.handlePublicComments)
 	app.HandleFunc("POST /p/{token}/comments", a.handlePublicCommentCreate)
+	app.HandleFunc("POST /p/{token}/comments/{id}/replies", a.handlePublicCommentReply)
 	app.HandleFunc("POST /p/{token}/views", a.handlePublicView)
 	app.HandleFunc("POST /p/{token}/agent-prompt", a.handleAgentPrompt)
 
@@ -245,6 +246,7 @@ func (a *App) routes() http.Handler {
 	app.HandleFunc("GET /api/protos", a.auth(a.handleListProtos))
 	app.HandleFunc("GET /api/protos/{slug}", a.authAny(a.handleGetProto))
 	app.HandleFunc("GET /api/protos/{slug}/comments", a.authAny(a.handleAdminComments))
+	app.HandleFunc("POST /api/comments/{id}/replies", a.auth(a.handleAdminCommentReply))
 	app.HandleFunc("POST /api/comments/{id}/resolve", a.auth(a.handleResolveComment))
 	app.HandleFunc("POST /api/protos/{slug}/rotate", a.auth(a.handleRotateToken))
 	app.HandleFunc("DELETE /api/protos/{slug}", a.auth(a.handleArchiveProto))

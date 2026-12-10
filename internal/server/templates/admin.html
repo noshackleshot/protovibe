@@ -125,6 +125,18 @@
             </div>
             {{- with .Element }}<p class="c-el mono">{{ . }}</p>{{ end }}
             <p class="c-text">{{ .Text }}</p>
+            {{- if .Replies }}
+            <div class="c-thread">
+              {{- range .Replies }}
+              <div class="c-msg">
+                <span class="c-msg-author">{{ .Author }}</span>
+                {{- if .UserLogin }} <span class="c-who user mono">@{{ .UserLogin }}</span>{{ end }}
+                <span class="dim mono">{{ dt .CreatedAt }}</span>:
+                <span>{{ .Text }}</span>
+              </div>
+              {{- end }}
+            </div>
+            {{- end }}
             {{- if .Reply }}<p class="c-reply">↳ {{ .Reply }}</p>{{ end }}
           </li>
           {{- end }}

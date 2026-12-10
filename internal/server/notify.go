@@ -15,6 +15,12 @@ func (a *App) notifyComment(p Proto, c Comment) {
 		fmt.Sprintf("/p/%s?v=%d#/%s", p.Token, c.Version, c.Screen))
 }
 
+// notifyReply шлёт пуш ревью-команде о новом ответе в треде комментария.
+func (a *App) notifyReply(p Proto, c Comment, r CommentReply) {
+	a.push(p, fmt.Sprintf("%s ответил в #%d · %s: %s", r.Author, c.N, c.Screen, truncateRunes(r.Text, 200)),
+		fmt.Sprintf("/p/%s?v=%d#/%s", p.Token, c.Version, c.Screen))
+}
+
 // notifyVersion шлёт пуш о версии, опубликованной пользователем: владелец узнаёт о ней сам,
 // а не из списка версий.
 func (a *App) notifyVersion(p Proto, v Version, u User) {
